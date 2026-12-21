@@ -1,0 +1,23 @@
+.oral{background:#fbf7ee;color:#192a25;font:16px/1.42 system-ui,sans-serif;width:100%;height:100%;overflow:auto;color-scheme:light}
+.oral *{box-sizing:border-box}
+.oral [hidden]{display:none!important}
+.oral main{max-width:37rem;margin:auto;padding:0 17px 20px}
+.oral header{background:#142f27;color:#fffaf1;padding:16px 17px;margin:0 -17px;display:flex;justify-content:space-between}
+.oral h1{font:600 1.35rem/1.3 Georgia,serif;overflow-wrap:anywhere;margin:.45em 0 .8em}
+.oral #status{padding:13px 0;color:#14523b;font-weight:600}
+.oral small{color:#65625d}
+.oral summary,.oral button{min-height:46px;cursor:pointer;font:600 .95rem/1.2 system-ui,sans-serif;padding:.7em .5em}
+.oral summary{padding-top:14px}
+.oral details{margin-top:12px;border-top:1px solid #cbbda9}
+.oral button{background:#fffdf9;color:#14523b;border:1px solid #366451;border-radius:9px}
+.oral button:disabled{opacity:.55}
+.oral button.main,.oral button[aria-pressed=true]{color:white;background:#14523b}
+.oral button.main{width:100%;font-size:1.05rem;margin:6px 0 9px}
+.oral video{max-width:100%;max-height:320px}
+.oral #ratings,.oral .row{display:flex;gap:5px;margin:5px 0 12px}
+.oral #ratings button,.oral .row button{flex:1 1 auto;padding:.45em .25em;font-size:.9rem}
+.oral textarea,.oral input{width:100%;background:white;color:#142f27;font-size:16px;border:1px solid #9e9484;border-radius:8px;padding:9px;margin:5px 0}
+.oral article{border-block:3px double #cbbda9;padding:12px 0;margin:10px 0}
+.oral article p{margin:.5em 0 0}
+.oral strong{float:right;font-variant-numeric:tabular-nums;color:#164d3b}
+.oral #end{width:100%;color:#8a271c;border:0;background:transparent}
