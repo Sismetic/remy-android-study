@@ -3,17 +3,25 @@ const utf=t=>new TextEncoder().encode(t);
 export const from64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 export const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
 export function parse(raw){
+  const hosted=/^remy2:([a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,})\/([A-Za-z0-9_-]{32})#([A-Za-z0-9_-]{43}=?)$/.exec(raw.trim());
+  if(hosted){
+    const host=hosted[1];
+    requireOk(host.length<254&&host.split('.').every(label=>/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+      &&!/(?:^|\.)(?:local|internal|localhost|trycloudflare\.com)$/.test(host),'Servidor privado inválido.');
+    return {base:'https://'+host+'/'+hosted[2]+'/',secret:hosted[3],device:random(),portable:true};
+  }
   const m=/^remy1:([a-z0-9-]{5,100}\.trycloudflare\.com)\/([A-Za-z0-9_-]{32})#([A-Za-z0-9_-]{43}=?)$/.exec(raw.trim());
   requireOk(m,'Código de sesión inválido. Usa el código privado de la práctica.');
   return {base:'https://'+m[1]+'/'+m[2]+'/',secret:m[3],device:random()};
 }
 export async function channel(pair){
   const {base,secret,device}=pair;
-  requireOk(parse('remy1:'+base.slice(8,-1)+'#'+secret).base===base,'Enlace inválido.');
+  const parsed=parse((pair.portable?'remy2:':'remy1:')+base.slice(8,-1)+'#'+secret);
+  requireOk(parsed.base===base&&parsed.secret===secret&&from64(secret).length===32&&/^[a-f0-9]{32}$/.test(device),'Enlace inválido.');
   const key=await crypto.subtle.importKey('raw',from64(secret),'AES-GCM',false,['encrypt','decrypt']);
   return async message=>{
     const request=random(),iv=crypto.getRandomValues(new Uint8Array(12));
-    const data=utf(JSON.stringify({...message,request,device}));
+    const data=utf(JSON.stringify({...message,request,device,...(pair.portable?{at:Date.now()}:{})}));
     const body=new Blob([iv,await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf('paseo-request-1')},key,data)],{type:'application/octet-stream'});
     const timeout=new AbortController(),id=setTimeout(()=>timeout.abort(),97000);
     let reply;

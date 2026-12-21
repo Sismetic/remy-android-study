@@ -4,7 +4,7 @@
   "name": "Repaso oral para Android",
   "author": "Sismetic",
   "repoUrl": "https://github.com/Sismetic/remy-android-study",
-  "version": {"major":1,"minor":0,"patch":0},
+  "version": {"major":1,"minor":1,"patch":0},
   "theme": [],
   "enableOnMobile": true,
   "unlisted": true,

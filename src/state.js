@@ -7,7 +7,7 @@ export const isPhone=async plugin=>
   await plugin.app.getOperatingSystem()==='android' && await plugin.app.getPlatform()==='app';
 const stale='La tarjeta, el mazo o el historial cambiaron. Espera la sincronización y vuelve a abrir la práctica.';
 const unconfirmed='Repaso sin confirmar. No volveré a registrarlo. Vuelve a abrir la práctica para comprobarlo.';
-const text=rich=>(rich??[]).map(i=>typeof i==='string'?i:typeof i?.text==='string'?i.text:'').join('').trim();
+export const text=rich=>(rich??[]).map(i=>typeof i==='string'?i:typeof i?.text==='string'?i.text:'').join('').trim();
 export async function sha(value){
   const bytes=await crypto.subtle.digest('SHA-256',value);
   return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
@@ -30,6 +30,11 @@ export function permitted(s){
     &&s.feedback.revision===s.card.revision&&s.heard&&!s.draft.trim()&&!s.partial&&!s.pending&&
     !s.paused&&!s.waiting&&!s.playing&&!s.closed;
 }
+export function due(c){
+  const h=c.repetitionHistory||[];
+  return !h.some(x=>new Date(x.date).toDateString()===new Date().toDateString())&&
+    (!h.length||(c.nextRepetitionTime>0&&c.nextRepetitionTime<=Date.now()));
+}
 export async function verify(plugin,t,score=undefined){
   requireOk(await isPhone(plugin)&&t.key&&t.rem&&Array.isArray(t.prior),stale);
   const c=await plugin.card.findOne(t.key);
@@ -49,8 +54,8 @@ export async function verify(plugin,t,score=undefined){
       new Date(last.date).toDateString()===new Date().toDateString(),unconfirmed);
     return true;
   }
-  requireOk(h.length===prev.length&&!h.some(x=>new Date(x.date).toDateString()===new Date().toDateString())&&
-    (!h.length||(c.nextRepetitionTime>0&&c.nextRepetitionTime<=Date.now())),stale);
+  requireOk(h.length===prev.length&&due(c)&&
+    (!Object.hasOwn(t,'dueAt')||t.dueAt===(c.nextRepetitionTime??null)),stale);
   return c;
 }
 
@@ -66,18 +71,38 @@ export async function commit(plugin,s,rpc,persist,active){
   requireOk(permitted(s)&&active(),'Envía una respuesta y escucha la propuesta antes de confirmar.');
   const t=s.card, choice=s.decision;
   s.waiting=true;
-  await verify(plugin,t);
-  requireOk(active()&&!s.paused,stale);
-  const permit=await rpc({op:'prepare',revision:t.revision,key:t.key,choice,confirm:'siguiente'});
-  requireOk(permit.ticket&&permit.key===t.key&&permit.choice===choice,stale);
-  s.pending=permit;
-  await persist();
-  const c=await verify(plugin,t);
-  requireOk(active()&&!s.paused&&s.decision===choice&&s.card===t,unconfirmed);
-  // Retransmission and recovery paths cannot reach this one call.
-  await c.updateCardRepetitionStatus(ratings[choice]);
-  await confirm(plugin,t,choice);
-  return rpc({op:'finish',ticket:permit.ticket});
+  const apply=async()=>{
+    await verify(plugin,t);
+    requireOk(active()&&!s.paused,stale);
+    const permit=await rpc({op:'prepare',revision:t.revision,key:t.key,choice,confirm:'siguiente'});
+    requireOk(permit.ticket&&permit.key===t.key&&permit.choice===choice,stale);
+    s.pending=permit;
+    let c;
+    try{
+      await persist();
+      if(rpc.check)await rpc.check(permit);
+      c=await verify(plugin,t);
+      requireOk(active()&&!s.paused&&s.decision===choice&&s.card===t,unconfirmed);
+    }catch(err){
+      // Here we know for certain the SDK has not been called.
+      if(rpc.cancel){
+        await rpc.cancel(permit);
+        s.pending=null;
+        await persist();
+      }
+      throw err;
+    }
+    // Retransmission and recovery paths cannot reach this one call.
+    await c.updateCardRepetitionStatus(ratings[choice]);
+    await confirm(plugin,t,choice);
+    return rpc({op:'finish',ticket:permit.ticket});
+  };
+  const locks=globalThis.navigator?.locks;
+  if(!rpc.check||!locks)return apply();
+  return locks.request('remnote-oral-review',{ifAvailable:true},lock=>{
+    requireOk(lock,'Hay otra confirmación en curso. Vuelve a abrir la práctica.');
+    return apply();
+  });
 }
 export function savedState(s){
   return {revision:s.card.revision,draft:s.draft,decision:s.decision,partial:s.partial,
